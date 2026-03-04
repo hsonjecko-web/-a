@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة الأدمن</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { background: #f5f7fa; padding: 20px; direction: rtl; }
+    .container { max-width: 1200px; margin: auto; }
+    .header { 
+      background: white; padding: 20px; border-radius: 15px; margin-bottom: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .header h1 { color: #667eea; font-size: 1.5rem; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab { 
+      padding: 12px 25px; background: white; border: none; border-radius: 10px; 
+      cursor: pointer; font-size: 1rem; font-weight: 600; transition: all 0.2s;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    .tab.active { background: #667eea; color: white; }
+    .section { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); display: none; }
+    .section.active { display: block; }
+    .search { width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 10px; margin-bottom: 15px; font-size: 1rem; }
+    .table-wrap { overflow-x: auto; border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; min-width: 700px; }
+    th, td { padding: 12px 10px; text-align: right; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+    th { background: #667eea; color: white; font-weight: 600; }
+    tr:hover { background: #f8f9ff; }
+    .password-cell { background: #fff3cd; padding: 5px 10px; border-radius: 5px; font-family: monospace; font-size: 0.85rem; }
+    .message-card { 
+      background: #f8f9ff; padding: 15px; border-radius: 10px; margin-bottom: 10px;
+      border-right: 4px solid #667eea;
+    }
+    .message-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem; color: #666; }
+    .message-text { font-size: 1rem; color: #333; line-height: 1.5; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .stat-card { background: white; padding: 20px; border-radius: 15px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    .stat-card h3 { font-size: 2rem; color: #667eea; margin: 10px 0; }
+    .stat-card p { color: #666; font-size: 0.9rem; }
+    .refresh { background: #28a745; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+    .logout { background: #dc3545; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+    .loading { text-align: center; padding: 30px; color: #666; }
+    .message { padding: 12px; border-radius: 8px; margin-bottom: 15px; text-align: center; display: none; }
+    .message.success { background: #d4edda; color: #155724; }
+    .message.error { background: #f8d7da; color: #721c24; }
+    @media (max-width: 768px) {
+      .header { flex-direction: column; align-items: flex-start; }
+      th, td { padding: 8px 5px; font-size: 0.8rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>👨‍💼 لوحة تحكم الأدمن</h1>
+      <div style="display: flex; gap: 10px;">
+        <button class="refresh" id="refreshBtn">🔄 تحديث</button>
+        <button class="logout" id="logoutBtn">🚪 خروج</button>
+      </div>
+    </div>
+
+    <div id="message" class="message"></div>
+
+    <div class="stats">
+      <div class="stat-card">
+        <h3 id="totalUsers">0</h3>
+        <p>إجمالي المستخدمين</p>
+      </div>
+      <div class="stat-card">
+        <h3 id="totalMessages">0</h3>
+        <p>إجمالي الرسائل</p>
+      </div>
+      <div class="stat-card">
+        <h3 id="todayUsers">0</h3>
+        <p>مسجلين اليوم</p>
+      </div>
+      <div class="stat-card">
+        <h3 id="todayMessages">0</h3>
+        <p>رسائل اليوم</p>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="users">👥 المستخدمين</button>
+      <button class="tab" data-tab="messages">💬 الرسائل</button>
+    </div>
+
+    <div class="section active" id="usersSection">
+      <input type="text" class="search" id="userSearch" placeholder="🔍 بحث باسم المستخدم، الاسم، أو الهاتف...">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الاسم الكامل</th>
+              <th>اسم المستخدم</th>
+              <th>الهاتف</th>
+              <th>البلد</th>
+              <th>🔓 كلمة المرور</th>
+              <th>تاريخ التسجيل</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody">
+            <tr><td colspan="7" class="loading">⏳ جاري التحميل...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section" id="messagesSection">
+      <input type="text" class="search" id="messageSearch" placeholder="🔍 بحث في محتوى الرسائل...">
+      <div id="messagesContainer"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { db } from './firebase-config.js';
+    import { collection, getDocs, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const usersTableBody = document.getElementById('usersTableBody');
+    const messagesContainer = document.getElementById('messagesContainer');
+    const userSearch = document.getElementById('userSearch');
+    const messageSearch = document.getElementById('messageSearch');
+    const tabs = document.querySelectorAll('.tab');
+    const sections = document.querySelectorAll('.section');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const messageDiv = document.getElementById('message');
+
+    const totalUsersEl = document.getElementById('totalUsers');
+    const totalMessagesEl = document.getElementById('totalMessages');
+    const todayUsersEl = document.getElementById('todayUsers');
+    const todayMessagesEl = document.getElementById('todayMessages');
+
+    let allUsers = [];
+    let allMessages = [];
+
+    function showMessage(text, type) {
+      messageDiv.textContent = text;
+      messageDiv.className = `message ${type}`;
+      messageDiv.style.display = 'block';
+      setTimeout(() => messageDiv.style.display = 'none', 4000);
+    }
+
+    function formatDate(ts) {
+      if (!ts) return '-';
+      try {
+        const d = ts.toDate ? ts.toDate() : new Date(ts);
+        return d.toLocaleDateString('ar-EG', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+      } catch { return '-'; }
+    }
+
+    function getCountry(code) {
+      const map = {
+        'saudi':'🇸🇦 السعودية','egypt':'🇪🇬 مصر','uae':'🇦🇪 الإمارات',
+        'kuwait':'🇰🇼 الكويت','qatar':'🇶🇦 قطر','bahrain':'🇧🇭 البحرين',
+        'oman':'🇴🇲 عمان','jordan':'🇯🇴 الأردن','other':'🌍 أخرى'
+      };
+      return map[code] || code || '-';
+    }
+
+    async function loadUsers() {
+      try {
+        const snapshot = await getDocs(collection(db, 'users'));
+        allUsers = [];
+        snapshot.forEach(doc => allUsers.push({ id: doc.id, ...doc.data() }));
+        allUsers.sort((a, b) => {
+          const aTime = a.createdAt?.toDate?.() || new Date(0);
+          const bTime = b.createdAt?.toDate?.() || new Date(0);
+          return bTime - aTime;
+        });
+        renderUsers(allUsers);
+        updateStats();
+      } catch (error) {
+        showMessage('❌ خطأ في تحميل المستخدمين', 'error');
+      }
+    }
+
+    async function loadMessages() {
+      try {
+        const q = query(collection(db, 'messages'), orderBy('createdAt', 'desc'), limit(100));
+        const snapshot = await getDocs(q);
+        allMessages = [];
+        snapshot.forEach(doc => allMessages.push({ id: doc.id, ...doc.data() }));
+        renderMessages(allMessages);
+        updateStats();
+      } catch (error) {
+        showMessage('❌ خطأ في تحميل الرسائل', 'error');
+      }
+    }
+
+    function renderUsers(users) {
+      if (!users.length) {
+        usersTableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;">📭 لا توجد بيانات</td></tr>';
+        return;
+      }
+      usersTableBody.innerHTML = users.map((u, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td><strong>${u.fullName || '-'}</strong></td>
+          <td style="color:#667eea;">@${u.username || '-'}</td>
+          <td dir="ltr" style="text-align:right;">${u.phone || '-'}</td>
+          <td>${getCountry(u.country)}</td>
+          <td><span class="password-cell">${u.password || '-'}</span></td>
+          <td style="font-size:0.8rem;color:#666;">${formatDate(u.createdAt)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderMessages(messages) {
+      if (!messages.length) {
+        messagesContainer.innerHTML = '<p style="text-align:center;color:#666;padding:30px;">📭 لا توجد رسائل</p>';
+        return;
+      }
+      messagesContainer.innerHTML = messages.map(m => `
+        <div class="message-card">
+          <div class="message-header">
+            <span><strong>${m.fullName || m.username}</strong> ${getCountry(m.country)}</span>
+            <span>${formatDate(m.createdAt)}</span>
+          </div>
+          <div class="message-text">${escapeHtml(m.text)}</div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function updateStats() {
+      totalUsersEl.textContent = allUsers.length;
+      totalMessagesEl.textContent = allMessages.length;
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      todayUsersEl.textContent = allUsers.filter(u => {
+        const d = u.createdAt?.toDate?.();
+        return d && d.setHours(0,0,0,0) === today.getTime();
+      }).length;
+      todayMessagesEl.textContent = allMessages.filter(m => {
+        const d = m.createdAt?.toDate?.();
+        return d && d.setHours(0,0,0,0) === today.getTime();
+      }).length;
+    }
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => t.classList.remove('active'));
+        sections.forEach(s => s.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(`${tab.dataset.tab}Section`).classList.add('active');
+      });
+    });
+
+    userSearch.addEventListener('input', (e) => {
+      const term = e.target.value.toLowerCase();
+      const filtered = allUsers.filter(u => 
+        u.fullName?.toLowerCase().includes(term) ||
+        u.username?.toLowerCase().includes(term) ||
+        u.phone?.includes(term)
+      );
+      renderUsers(filtered);
+    });
+
+    messageSearch.addEventListener('input', (e) => {
+      const term = e.target.value.toLowerCase();
+      const filtered = allMessages.filter(m => m.text?.toLowerCase().includes(term));
+      renderMessages(filtered);
+    });
+
+    refreshBtn.addEventListener('click', () => {
+      showMessage('🔄 جاري التحديث...', 'success');
+      loadUsers();
+      loadMessages();
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      window.location.href = 'index.html';
+    });
+
+    loadUsers();
+    loadMessages();
+  </script>
+</body>
+</html>
